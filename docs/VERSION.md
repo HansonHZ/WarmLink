@@ -4,13 +4,15 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 桌面端 | **v1.3.7** |
-| 固件 | **v1.0.9**（协议 v1，与桌面端 1.3.7 兼容） |
+| 桌面端 | **v1.3.8** |
+| 固件 | **v1.0.9**（协议 v1，与桌面端 1.3.8 兼容） |
 | Host 协议 | **v1** |
 | App 协议 | **v1** |
-| 发布日期 | 2026-12-12 |
-| 运行平台 | Windows 10/11 + Python 3.10+ |
+| 发布日期 | 2027-01-01 |
+| 运行平台 | Windows 10/11 + Ubuntu 20.04+ + Python 3.10+ |
 | 开发板 | ESP32-S3（Arduino core 3.3.0 验证编译） |
+
+**v1.3.8 适配 Ubuntu / Linux：** 新增跨平台字体解析：按 Microsoft YaHei、PingFang SC、Noto Sans CJK、思源黑体、文泉驿、Droid Sans Fallback 等顺序选择，并检查实际中文字形，缺失时给出 `fonts-noto-cjk` 安装提示；等宽字体同样回退到 Ubuntu Mono / DejaVu Sans Mono / Liberation Mono。配置目录改为按平台解析（Windows `%APPDATA%`、Linux `~/.config/WarmLink`，兼容迁移旧 `~/.warmlink`），默认接收目录支持 XDG `user-dirs.dirs` 与中文 `~/下载`。打开接收目录/说明文档改用 `QDesktopServices`，失败时回退 `xdg-open` / `gio open`。新增 Linux `.sh` 安装与单实例/双实例启动脚本，doctor 支持 `/dev/ttyUSB*`、`/dev/ttyACM*`。协议和固件不变；28 项单元测试通过（含 11 项平台适配测试），Windows 界面冒烟通过。当前开发机是 Windows，Ubuntu GUI 的真机渲染仍需在 Ubuntu 上首次确认（尤其字体包与 `xdg-open`）。
 
 **v1.3.7 增加中英文切换与关于页：** 标题栏新增 EN/中 一键切换，设置页也可选择语言；导航、按钮、设置项、链路状态、模型角色与动态对话框架全部走 `warmlink/ui/i18n.py` 的词典。新增“关于 WarmLink”对话框，介绍软件、协议与两位作者（deepseek大肥鱼、HansonHZ），并可直接打开使用说明。串口/USB/大模型协议未变，固件无需重刷。
 

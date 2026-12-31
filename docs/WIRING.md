@@ -56,7 +56,14 @@ ESP32-S3 的 UART0 默认引脚：
 %APPDATA%\WarmLink-Client\logs\warmlink.log
 ```
 
-打开方式：`Win + R`，输入 `%APPDATA%`，回车，再进入对应目录。工作区里也保留了一份便于查看的副本：
+Ubuntu / Linux：
+
+```text
+~/.config/WarmLink-Server/logs/warmlink.log
+~/.config/WarmLink-Client/logs/warmlink.log
+```
+
+Windows 打开方式：`Win + R`，输入 `%APPDATA%`，回车，再进入对应目录。工作区里也保留了一份便于查看的副本：
 
 - `logs/server.log`
 - `logs/client.log`
@@ -72,7 +79,7 @@ ESP32-S3 的 UART0 默认引脚：
 5. **看日志方向**：
    - 服务端有 `file offer`，客户端有 `file accept`，但服务端没有收到 accept → 客户端 → 服务端方向丢了。
    - 客户端有 `LLM request ... packed`，服务端没有 `LLM request received` → 请求没有过无线，不是 LM Studio 的问题。
-6. **确认没有两个程序抢同一个 COM 口**：一个 COM 口只能被一个程序打开。
+6. **确认没有两个程序抢同一个串口**：一个 COM 口 / `/dev/ttyUSB*` / `/dev/ttyACM*` 只能被一个程序打开；Linux 可用 `lsof /dev/ttyUSB0` 查看占用者。
 
 ## 六、推荐连接
 

@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
+if sys.platform.startswith("win"):
+    os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("WARMLINK_DATA_DIR", str(ROOT / ".tmp" / "config"))
 os.environ.setdefault("WARMLINK_RECEIVE_DIR", str(ROOT / ".tmp" / "received"))

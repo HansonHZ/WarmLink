@@ -28,7 +28,7 @@ from PyQt5.QtWidgets import (
     QWidget,
 )
 
-from .theme import COLORS, mono_font, ui_font
+from .theme import COLORS, mono_font, ui_font, ui_font_family
 
 
 class IconBadge(QWidget):
@@ -398,14 +398,14 @@ class MarkdownBubble(QWidget):
         self.view.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.view.setStyleSheet(
             "QTextBrowser { background: transparent; border: 0; color: #37322E;"
-            " font-family: 'Microsoft YaHei UI'; font-size: 9.5pt; padding: 0; }"
+            f" font-family: '{ui_font_family()}'; font-size: 9.5pt; padding: 0; }}"
         )
         self.view.setMinimumWidth(320)
         self.view.setMaximumWidth(620)
         self.view.document().setDocumentMargin(0)
         self.view.document().setDefaultStyleSheet(
             f"""
-            body {{ color: #37322E; font-family: 'Microsoft YaHei UI'; font-size: 9.5pt; }}
+            body {{ color: #37322E; font-family: '{ui_font_family()}'; font-size: 9.5pt; }}
             p {{ margin: 4px 0; }}
             h1, h2, h3, h4 {{ color: #3B332D; margin-top: 10px; margin-bottom: 4px; }}
             h1 {{ font-size: 13pt; }}

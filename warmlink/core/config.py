@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 from typing import Any
 
+from .platform_support import config_home, is_linux, xdg_download_dir
+
 APP_NAME = "WarmLink"
-APP_VERSION = "1.3.7"
+APP_VERSION = "1.3.8"
 APP_CHANNEL = "stable"
 
 
@@ -16,11 +19,14 @@ def app_data_dir() -> Path:
     if override:
         path = Path(override).expanduser()
     else:
-        base = os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME")
-        if base:
-            path = Path(base) / APP_NAME
-        else:
-            path = Path.home() / f".{APP_NAME.lower()}"
+        path = config_home() / APP_NAME
+        if is_linux():
+            # WarmLink <=1.3.7 used ~/.warmlink on Linux when XDG_CONFIG_HOME
+            # was not set.  Keep using it when it is the only existing profile
+            # so upgrading does not silently lose the user's settings.
+            legacy = Path.home() / f".{APP_NAME.lower()}"
+            if not path.exists() and legacy.exists():
+                path = legacy
     try:
         path.mkdir(parents=True, exist_ok=True)
         return path
@@ -39,8 +45,17 @@ def default_download_dir() -> Path:
             return path
         except OSError:
             pass
-    downloads = Path.home() / "Downloads"
-    base = downloads if downloads.exists() else Path.home()
+    if is_linux():
+        # Respect localized desktop folders (e.g. ~/下载) before hardcoded names.
+        candidates_base = []
+        xdg_dir = xdg_download_dir()
+        if xdg_dir is not None:
+            candidates_base.append(xdg_dir)
+        candidates_base.extend([Path.home() / "Downloads", Path.home() / "下载"])
+        base = next((item for item in candidates_base if item.exists()), Path.home())
+    else:
+        downloads = Path.home() / "Downloads"
+        base = downloads if downloads.exists() else Path.home()
     candidates = [base / APP_NAME, Path(tempfile.gettempdir()) / APP_NAME]
     try:
         candidates.insert(1, app_data_dir() / "received")
@@ -108,11 +123,13 @@ class Config:
         except (OSError, json.JSONDecodeError):
             # A broken config must never prevent the app from starting.
             self.data = json.loads(json.dumps(DEFAULT_CONFIG))
-        if not self.data.get("receive_dir"):
+        raw_receive = str(self.data.get("receive_dir") or "")
+        windows_path = bool(re.match(r"^[A-Za-z]:[\\/]", raw_receive))
+        if not raw_receive or (is_linux() and windows_path):
             self.data["receive_dir"] = str(default_download_dir())
         else:
             try:
-                Path(str(self.data["receive_dir"])).mkdir(parents=True, exist_ok=True)
+                Path(raw_receive).mkdir(parents=True, exist_ok=True)
             except OSError:
                 self.data["receive_dir"] = str(default_download_dir())
 

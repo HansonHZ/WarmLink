@@ -1,6 +1,6 @@
 # WarmLink 使用说明
 
-适用桌面端 **v1.3.7**、固件 **v1.0.9**（协议 v1）。
+适用桌面端 **v1.3.8**、固件 **v1.0.9**（协议 v1）。
 
 ## 1. 快速开始
 
@@ -22,8 +22,8 @@
 
 | 接法 | 电脑识别 | 适用 |
 | --- | --- | --- |
-| USB-UART 桥 | `USB-SERIAL CH340` / `CP210x` | 串口透传、调试 |
-| 原生 USB | `USB JTAG/serial debug unit` | USB 透传 |
+| USB-UART 桥 | Windows `USB-SERIAL CH340` / `CP210x`；Linux `/dev/ttyUSB0`、`/dev/ttyUSB1` | 串口透传、调试 |
+| 原生 USB | Windows `USB JTAG/serial debug unit`；Linux `/dev/ttyACM0` | USB 透传 |
 
 不要同时把 USB-UART 和原生 USB 接到同一块板再分别打开；一个模式只选一个端口。
 
@@ -31,10 +31,41 @@
 
 ### 1.3 启动
 
-- 同一台电脑只跑一个实例：双击 `start_warmlink.bat`。
-- 同一台电脑同时跑服务端和客户端：分别双击 `start_server.bat` 和 `start_client.bat`。两个脚本使用独立的配置和日志目录，避免互相覆盖。
+**Windows**
 
-首次启动会在 `%APPDATA%\WarmLink\` 创建配置、日志和接收目录。使用独立脚本时分别是 `%APPDATA%\WarmLink-Server\` 和 `%APPDATA%\WarmLink-Client\`。
+- 同一台电脑只跑一个实例：双击 `start_warmlink.bat`。
+- 同一台电脑同时跑服务端和客户端：分别双击 `start_server.bat` 和 `start_client.bat`。
+
+**Ubuntu / Linux**
+
+```bash
+chmod +x install_deps.sh start_warmlink.sh start_server.sh start_client.sh
+./install_deps.sh          # 首次运行：创建 .venv 并安装依赖
+./start_warmlink.sh        # 普通单实例
+./start_server.sh          # 同机双实例，服务端
+./start_client.sh          # 同机双实例，客户端
+```
+
+也可以手动 `python3 -m pip install -r requirements.txt && python3 main.py`。如提示缺少 Qt 的 xcb 插件，安装 `libxcb-xinerama0`、`libxkbcommon-x11-0`；如提示 `venv` 不可用，安装 `python3-venv`。
+
+首次启动的配置、日志和接收目录：
+
+| 系统 | 单实例 | 服务端脚本 | 客户端脚本 |
+| --- | --- | --- | --- |
+| Windows | `%APPDATA%\WarmLink\` | `%APPDATA%\WarmLink-Server\` | `%APPDATA%\WarmLink-Client\` |
+| Ubuntu | `~/.config/WarmLink/` | `~/.config/WarmLink-Server/` | `~/.config/WarmLink-Client/` |
+
+Linux 下接收文件默认在 XDG 下载目录（通常是 `~/Downloads`，中文桌面可能是 `~/下载`）下的 `WarmLink` 子目录；设置了 `XDG_CONFIG_HOME` 时配置目录跟随它。旧版 `~/.warmlink` 若存在会迁移为 `~/.config/WarmLink` 的初始配置。
+
+### 1.3.1 Ubuntu 字体与系统集成
+
+- 推荐安装中文字体：`sudo apt install fonts-noto-cjk`，也可以安装 `fonts-wqy-zenhei` 或 `fonts-wqy-microhei` 后重新登录桌面。
+- 应用启动时会依次探测 Microsoft YaHei、PingFang SC、Noto Sans CJK SC、Noto Sans SC、思源黑体、文泉驿、Droid Sans Fallback 等字体，并检查“中文你好大模型”这几个字是否真的有字形；都没有时继续扫描系统已安装字体，避免中文显示成方块。
+- 等宽字体使用 Ubuntu Mono / DejaVu Sans Mono / Liberation Mono / Noto Sans Mono 等；终端不依赖 Windows 字体。
+- “打开使用说明”“打开接收目录”在 Linux 依次尝试 `xdg-open`、`gio open`，需要安装 `xdg-utils`；SFTP/远程桌面或没有默认文件管理器时可能打不开，可直接复制设置页显示的路径。
+- 串口权限：`sudo usermod -aG dialout "$USER"`，注销并重新登录；插拔后确认出现 `/dev/ttyUSB0` 或 `/dev/ttyACM0`，必要时执行 `sudo chmod 666 /dev/ttyUSB0` 做临时验证。
+- 如果 Qt 报 `Could not load the Qt platform plugin "xcb"`，安装 `libxcb-xinerama0 libxkbcommon-x11-0 libxcb-cursor0`；Wayland 桌面可用 `QT_QPA_PLATFORM=xcb ./start_warmlink.sh` 回退到 XWayland。
+- 配置文件使用 UTF-8，JSON 中的中文路径和模型提示词无需额外设置；Linux 文件名区分大小写，不要把 `WarmLink` 写成 `warmlink`。
 
 ### 1.4 配对
 
@@ -42,6 +73,12 @@
 
 ```powershell
 python tools\doctor.py COM5 COM6
+```
+
+Ubuntu：
+
+```bash
+python3 tools/doctor.py /dev/ttyUSB0 /dev/ttyUSB1
 ```
 
 看到两边互相指向对方 MAC、`paired=True`、`online=True` 即链路正常。
@@ -82,7 +119,7 @@ python tools\doctor.py COM5 COM6
 - 协议固定 512 B 分片，SHA-256 校验，单文件上限 32 MB；
 - v1.2.2 使用 stop-and-wait：一次发一片、逐片确认、1.5 秒未确认就重传，优先保证 24 MB 级文件能完成；
 - 接收端先写 `.warmlink-part`，校验通过后才改成正式文件名；
-- 同机双实例时，服务端和客户端的接收目录要不同；`start_server.bat` / `start_client.bat` 已自动分开配置目录，但接收目录仍建议在设置里确认。
+- 同机双实例时，服务端和客户端的接收目录要不同；`start_server.bat` / `start_client.bat`（Linux 为 `start_server.sh` / `start_client.sh`）已自动分开配置目录，但接收目录仍建议在设置里确认。
 
 速度说明：stop-and-wait 会比滑窗慢，这是为了绕开固件端 6 槽队列和单槽重组在突发流量下的丢帧。若稳定后再追求吞吐，需要同步改固件队列/重组，而不是只把桌面端窗口调大。
 
@@ -105,11 +142,13 @@ python tools\doctor.py COM5 COM6
 
 ### 5.1 文件 0 B / 传输超时
 
-1. 确认两端都是 **v1.3.6**，不是旧 exe；
+1. 确认两端都是 **v1.3.8**，不是旧 exe 或旧脚本启动的旧代码；
 2. 确认接收目录存在且可写，两个实例的接收目录不同；
 3. 看两端日志：
-   - 默认：`%APPDATA%\WarmLink\logs\warmlink.log`
-   - 独立脚本：`%APPDATA%\WarmLink-Server\logs\warmlink.log`、`%APPDATA%\WarmLink-Client\logs\warmlink.log`
+   - Windows 默认：`%APPDATA%\WarmLink\logs\warmlink.log`
+   - Windows 独立脚本：`%APPDATA%\WarmLink-Server\logs\warmlink.log`、`%APPDATA%\WarmLink-Client\logs\warmlink.log`
+   - Ubuntu 默认：`~/.config/WarmLink/logs/warmlink.log`
+   - Ubuntu 独立脚本：`~/.config/WarmLink-Server/logs/warmlink.log`、`~/.config/WarmLink-Client/logs/warmlink.log`
 4. 正常日志应出现 `file offer`、`receiving`、分片进度、`file complete`；
 5. 如果一直停在 0 B，把两端日志最后 100 行一起提供，重点看 `file ack`、`file begin`、`timeout`。
 
@@ -123,22 +162,30 @@ python tools\doctor.py COM5 COM6
    - 没有：请求没到服务端，检查配对、USB/UART 连接、两端版本；
    - 有：请求已到 WarmLink，检查模型名、LM Studio 日志和端口；
 4. 客户端等待 20 秒会提示超时，不再无限等待；
-5. 同机双实例务必用 `start_server.bat` / `start_client.bat`，旧方式会让两个实例共用一个配置，角色可能被另一边覆盖。
+5. 同机双实例务必用 `start_server.bat` / `start_client.bat`（Linux 用 `start_server.sh` / `start_client.sh`），旧方式会让两个实例共用一个配置，角色可能被另一边覆盖。
 
 ### 5.3 doctor 显示 NO
 
 - 检查 USB-UART 接线：桥 TX→板 RX（44），桥 RX→板 TX（43），GND 共地；
 - 确认波特率 921600；
-- 确认没有别的串口工具占用 COM 口；
+- 确认没有别的串口工具占用 COM 口 / `/dev/ttyUSB*` / `/dev/ttyACM*`（Linux 可用 `lsof /dev/ttyUSB0`）；
 - 固件必须是包含 UART0 修复的版本。
 
 ### 5.4 日志位置
 
-| 内容 | 路径 |
-| --- | --- |
-| 配置 | `%APPDATA%\WarmLink\config.json`（独立脚本对应 `WarmLink-Server` / `WarmLink-Client`） |
-| 日志 | 同目录下 `logs\warmlink.log` |
-| 接收文件 | 设置页显示的目录，默认 `Downloads\WarmLink` |
+| 内容 | Windows | Ubuntu |
+| --- | --- | --- |
+| 配置 | `%APPDATA%\WarmLink\config.json`（独立脚本对应 `WarmLink-Server` / `WarmLink-Client`） | `~/.config/WarmLink/config.json`（独立脚本对应 `WarmLink-Server` / `WarmLink-Client`） |
+| 日志 | 同目录下 `logs\warmlink.log` | 同目录下 `logs/warmlink.log` |
+| 接收文件 | 设置页显示的目录，默认 `Downloads\WarmLink` | 设置页显示的目录，默认 XDG 下载目录下的 `WarmLink` |
+
+### 5.5 Ubuntu 字体显示成方块 / 乱码
+
+1. 安装中文字体：`sudo apt install fonts-noto-cjk`，或 `fonts-wqy-zenhei fonts-wqy-microhei`；
+2. 关闭 WarmLink 后重新启动（字体数据库在启动时加载）；
+3. 看日志是否出现 `No Chinese-capable font found`；如果出现，说明系统已安装字体里没有可用的中文黑体，按上一步安装；
+4. 远程桌面最小化环境可能没有字体缓存，执行 `fc-cache -fv` 后重新登录；
+5. 终端乱码时确认系统 locale 为 UTF-8（`locale` 中 `LANG` 类似 `zh_CN.UTF-8` 或 `en_US.UTF-8`），并检查日志用 UTF-8 保存。
 
 ## 6. 安卓
 

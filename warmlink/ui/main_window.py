@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt5.QtCore import QPoint, Qt, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
+from PyQt5.QtCore import QPoint, Qt, pyqtSignal
 from PyQt5.QtWidgets import (
     QApplication,
     QFrame,
@@ -23,6 +22,7 @@ from ..core.session import SessionController
 from ..core.transfers import human_size
 from .components import IconBadge, LogoMark, NavItem, NoWheelComboBox, Pill, Toast
 from .about_dialog import AboutDialog
+from .desktop import open_path
 from .i18n import EN, ZH, apply_language, manager as language_manager, port_label, t
 from .pages.llm_page import LLMPage
 from .pages.settings_page import SettingsPage
@@ -549,7 +549,9 @@ class MainWindow(QMainWindow):
         ]
         for path in candidates:
             if path.exists():
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+                if open_path(path):
+                    return
+                self._toast("无法调用系统程序打开说明，请手动打开 " + str(path))
                 return
         self._toast("使用说明尚未生成，请查看 docs 目录")
 

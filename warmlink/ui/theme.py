@@ -1,9 +1,119 @@
 from __future__ import annotations
 
+import logging
+import sys
 from pathlib import Path
 
-from PyQt5.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PyQt5.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QPalette
 from PyQt5.QtWidgets import QApplication
+
+log = logging.getLogger(__name__)
+
+
+UI_FONT_CANDIDATES = (
+    "Microsoft YaHei UI",
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Noto Sans CJK SC",
+    "Noto Sans SC",
+    "Source Han Sans SC",
+    "Source Han Sans CN",
+    "WenQuanYi Micro Hei",
+    "WenQuanYi Zen Hei",
+    "Droid Sans Fallback",
+    "Ubuntu",
+    "Cantarell",
+    "Segoe UI",
+    "Noto Sans",
+    "DejaVu Sans",
+    "Liberation Sans",
+)
+MONO_FONT_CANDIDATES = (
+    "Cascadia Mono",
+    "Cascadia Code",
+    "JetBrains Mono",
+    "Consolas",
+    "Ubuntu Mono",
+    "DejaVu Sans Mono",
+    "Liberation Mono",
+    "Noto Sans Mono",
+    "Courier New",
+)
+
+# Resolved in apply_theme(); the values below are safe defaults for imports
+# that happen before QApplication exists.
+_ui_family = "Microsoft YaHei UI" if sys.platform.startswith("win") else "Noto Sans CJK SC"
+_mono_family = "Consolas" if sys.platform.startswith("win") else "DejaVu Sans Mono"
+
+
+def _family_has_cjk(family: str) -> bool:
+    try:
+        metrics = QFontMetrics(QFont(family))
+        return all(metrics.inFontUcs4(ord(char)) for char in "中文你好大模型")
+    except Exception:  # noqa: BLE001 - font probing must never crash startup
+        return False
+
+
+def select_ui_family(available: set[str], has_glyph=None) -> str:
+    """Pick an installed UI font, preferring one that can draw Chinese."""
+    available = set(available)
+    check = has_glyph or (lambda _family: True)
+    candidates = [name for name in UI_FONT_CANDIDATES if name in available]
+    for name in candidates:
+        if check(name):
+            return name
+    # Be generous on Linux: some distributions package Noto/WenQuanYi under a
+    # different family name.  Scan every installed family for CJK coverage.
+    for name in sorted(available):
+        if check(name):
+            return name
+    if candidates:
+        return candidates[0]
+    if QApplication.instance() is not None:
+        try:
+            return QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
+        except Exception:  # noqa: BLE001
+            pass
+    return "Sans Serif"
+
+
+def select_mono_family(available: set[str]) -> str:
+    available = set(available)
+    for name in MONO_FONT_CANDIDATES:
+        if name in available:
+            return name
+    if QApplication.instance() is not None:
+        try:
+            return QFontDatabase.systemFont(QFontDatabase.FixedFont).family()
+        except Exception:  # noqa: BLE001
+            pass
+    return "Monospace"
+
+
+def resolve_font_families(available: set[str] | None = None, has_glyph=None) -> tuple[str, str]:
+    """Resolve UI and monospace families for the current desktop."""
+    global _ui_family, _mono_family
+    if available is None:
+        try:
+            available = set(QFontDatabase().families())
+        except Exception:  # noqa: BLE001
+            available = set()
+    _ui_family = select_ui_family(available, has_glyph or _family_has_cjk)
+    _mono_family = select_mono_family(available)
+    if not any(_family_has_cjk(name) for name in available):
+        log.warning(
+            "No Chinese-capable font found; UI Chinese text may render as boxes. "
+            "On Ubuntu install fonts with: sudo apt install fonts-noto-cjk"
+        )
+    return _ui_family, _mono_family
+
+
+def ui_font_family() -> str:
+    return _ui_family
+
+
+def mono_font_family() -> str:
+    return _mono_family
 
 
 COLORS = {
@@ -39,21 +149,18 @@ COLORS = {
 
 
 def ui_font(size: int = 10, weight: int = QFont.Normal) -> QFont:
-    font = QFont("Microsoft YaHei UI", size)
+    font = QFont(ui_font_family(), size)
     font.setWeight(weight)
     font.setStyleStrategy(QFont.PreferAntialias)
     return font
 
 
 def mono_font(size: int = 10) -> QFont:
-    available = set(QFontDatabase().families())
-    for name in ("Cascadia Mono", "Cascadia Code", "JetBrains Mono", "Consolas", "Courier New"):
-        if name in available:
-            return QFont(name, size)
-    return QFontDatabase.systemFont(QFontDatabase.FixedFont)
+    return QFont(mono_font_family(), size)
 
 
 def apply_theme(app: QApplication) -> None:
+    resolve_font_families()
     app.setFont(ui_font(10))
     app.setStyle("Fusion")
     palette = QPalette()
@@ -69,7 +176,11 @@ def apply_theme(app: QApplication) -> None:
     palette.setColor(QPalette.ToolTipBase, QColor(COLORS["dark"]))
     palette.setColor(QPalette.ToolTipText, QColor("#FFFFFF"))
     app.setPalette(palette)
-    app.setStyleSheet(STYLESHEET)
+    app.setStyleSheet(
+        STYLESHEET.replace("__MONO_FONT__", mono_font_family()).replace(
+            "__UI_FONT__", ui_font_family()
+        )
+    )
 
 
 STYLESHEET = f"""
@@ -151,7 +262,7 @@ QFrame#PairCard {{
 }}
 QLabel#PairCode {{
     color: {COLORS['coral']};
-    font-family: 'Cascadia Mono', 'Consolas';
+    font-family: "__MONO_FONT__";
     font-size: 11pt;
     font-weight: 700;
     letter-spacing: 1px;
@@ -215,7 +326,7 @@ QLabel#Tiny {{
     font-size: 7.5pt;
 }}
 QLabel#Mono {{
-    font-family: "Cascadia Mono", "Consolas";
+    font-family: "__MONO_FONT__";
     color: {COLORS['ink_soft']};
     font-size: 8.5pt;
 }}
@@ -425,7 +536,7 @@ QLineEdit#TerminalInput {{
     background: {COLORS['dark_soft']};
     border: 1px solid #4A434F;
     color: #F9F1E8;
-    font-family: "Cascadia Mono", "Consolas";
+    font-family: "__MONO_FONT__";
 }}
 QLineEdit#TerminalInput:focus {{
     border-color: {COLORS['teal']};
@@ -563,7 +674,7 @@ QPlainTextEdit#TerminalOutput {{
     border: 0;
     border-radius: 14px;
     color: #F4EDE4;
-    font-family: "Cascadia Mono", "Consolas";
+    font-family: "__MONO_FONT__";
     font-size: 9.5pt;
     padding: 14px;
     selection-background-color: #5A4B52;

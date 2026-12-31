@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QFont, QFontDatabase, QIcon
+from PyQt5.QtGui import QIcon
 from PyQt5.QtWidgets import QApplication, QMessageBox
 
 from . import __app_name__, __version__
@@ -53,24 +53,14 @@ def _configure_logging(config: Config) -> None:
         root.addHandler(console)
 
 
-def _choose_font() -> str:
-    available = set(QFontDatabase().families())
-    for family in (
-        "Microsoft YaHei UI",
-        "Microsoft YaHei",
-        "PingFang SC",
-        "Noto Sans CJK SC",
-        "Segoe UI",
-    ):
-        if family in available:
-            return family
-    return QApplication.font().family()
-
-
 def _app_icon() -> QIcon:
-    icon_path = Path(__file__).resolve().parent.parent / "assets" / "warmlink.ico"
-    if icon_path.exists():
-        return QIcon(str(icon_path))
+    assets = Path(__file__).resolve().parent.parent / "assets"
+    preferred = assets / ("warmlink.ico" if sys.platform.startswith("win") else "warmlink.png")
+    for icon_path in (preferred, assets / "warmlink.png", assets / "warmlink.ico"):
+        if icon_path.exists():
+            icon = QIcon(str(icon_path))
+            if not icon.isNull():
+                return icon
     return QIcon()
 
 
@@ -82,16 +72,16 @@ def run() -> int:
     app.setOrganizationName("WarmLink")
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
-    apply_theme(app)
-    app.setFont(QFont(_choose_font(), 10))
-    icon = _app_icon()
-    if not icon.isNull():
-        app.setWindowIcon(icon)
 
     config = Config()
     _configure_logging(config)
     log = logging.getLogger("warmlink")
     log.info("WarmLink %s starting; config at %s", __version__, config.path)
+
+    apply_theme(app)
+    icon = _app_icon()
+    if not icon.isNull():
+        app.setWindowIcon(icon)
 
     from .ui.i18n import manager as language_manager
 

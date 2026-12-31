@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Espressif native USB, CH340, CP210x and FTDI are offered by the
+         attach dialog. The app itself speaks CDC-ACM (Espressif native USB). -->
+    <usb-device vendor-id="12346" />
+    <usb-device vendor-id="6790" />
+    <usb-device vendor-id="4292" />
+    <usb-device vendor-id="1027" />
+</resources>

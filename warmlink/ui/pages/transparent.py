@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import time
 from pathlib import Path
 
@@ -34,6 +33,7 @@ from ..components import (
     SectionHeader,
     StatItem,
 )
+from ..desktop import open_path
 from ..theme import COLORS, mono_font
 from ..i18n import apply_language, t
 from ...core.session import SessionController
@@ -800,10 +800,8 @@ class TransparentPage(QWidget):
 
     def _open_dir(self) -> None:
         path = str(self.session.transfer.receive_dir)
-        try:
-            os.startfile(path)  # type: ignore[attr-defined]
-        except OSError as exc:
-            self.notify.emit(f"无法打开目录：{exc}")
+        if not open_path(path):
+            self.notify.emit(f"无法打开目录，请手动打开：{path}")
 
 
 class UsbPage(TransparentPage):
