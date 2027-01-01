@@ -102,3 +102,44 @@ def open_external_path(path: str | os.PathLike[str]) -> bool:
         return True
     except (OSError, ValueError):
         return False
+
+
+def fontconfig_families(lang: str | None = None) -> set[str] | None:
+    """Return installed font families through fontconfig on Linux.
+
+    Qt 5 builds shipped by some distributions can crash while enumerating the
+    system font database (for example when a fallback fontconfig pattern has
+    no charset).  Asking the fontconfig command line avoids that code path
+    during startup.  ``lang`` limits the result to fonts supporting a language
+    (for example ``"zh"``); strip fontconfig's alias list to real names.
+    """
+    if not is_linux():
+        return None
+    executable = shutil.which("fc-list")
+    if not executable:
+        return None
+    command = [executable, "--format=%{family}\\n"]
+    if lang:
+        command.append(f":lang={lang}")
+    try:
+        result = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0:
+        return None
+    families: set[str] = set()
+    for line in (result.stdout or "").splitlines():
+        for name in line.split(","):
+            name = name.strip()
+            if name:
+                families.add(name)
+    return families

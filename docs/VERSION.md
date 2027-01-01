@@ -4,13 +4,15 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 桌面端 | **v1.3.8** |
-| 固件 | **v1.0.9**（协议 v1，与桌面端 1.3.8 兼容） |
+| 桌面端 | **v1.3.9** |
+| 固件 | **v1.0.9**（协议 v1，与桌面端 1.3.9 兼容） |
 | Host 协议 | **v1** |
 | App 协议 | **v1** |
 | 发布日期 | 2027-01-01 |
 | 运行平台 | Windows 10/11 + Ubuntu 20.04+ + Python 3.10+ |
 | 开发板 | ESP32-S3（Arduino core 3.3.0 验证编译） |
+
+**v1.3.9 修复 Ubuntu 启动段错误：** 1.3.8 在 Linux 启动时调用 `QFontDatabase().families()` 并对每个字体用 `QFontMetrics.inFontUcs4()` 检查中文字形；部分分发版的 PyQt5 5.15 + fontconfig 在此路径会直接段错误（终端只显示 `段错误 (核心已转储)`）。1.3.9 改为启动时只调用外部 `fc-list`：普通列表选界面字体，`:lang=zh` 确认中文字体，**不再在 Linux 启动阶段枚举 Qt 字体数据库或逐个探测字体**；缺少 `fc-list` 时使用安全回退。新增 `faulthandler` 与启动阶段日志（字体解析/主题应用/主窗口显示），便于后续定位。版本号用于确认运行的是修复后的程序；协议和固件不变。
 
 **v1.3.8 适配 Ubuntu / Linux：** 新增跨平台字体解析：按 Microsoft YaHei、PingFang SC、Noto Sans CJK、思源黑体、文泉驿、Droid Sans Fallback 等顺序选择，并检查实际中文字形，缺失时给出 `fonts-noto-cjk` 安装提示；等宽字体同样回退到 Ubuntu Mono / DejaVu Sans Mono / Liberation Mono。配置目录改为按平台解析（Windows `%APPDATA%`、Linux `~/.config/WarmLink`，兼容迁移旧 `~/.warmlink`），默认接收目录支持 XDG `user-dirs.dirs` 与中文 `~/下载`。打开接收目录/说明文档改用 `QDesktopServices`，失败时回退 `xdg-open` / `gio open`。新增 Linux `.sh` 安装与单实例/双实例启动脚本，doctor 支持 `/dev/ttyUSB*`、`/dev/ttyACM*`。协议和固件不变；28 项单元测试通过（含 11 项平台适配测试），Windows 界面冒烟通过。当前开发机是 Windows，Ubuntu GUI 的真机渲染仍需在 Ubuntu 上首次确认（尤其字体包与 `xdg-open`）。
 

@@ -4,8 +4,10 @@ import logging
 import sys
 from pathlib import Path
 
-from PyQt5.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QPalette
+from PyQt5.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PyQt5.QtWidgets import QApplication
+
+from ..core.platform_support import fontconfig_families, is_linux
 
 log = logging.getLogger(__name__)
 
@@ -46,34 +48,33 @@ _ui_family = "Microsoft YaHei UI" if sys.platform.startswith("win") else "Noto S
 _mono_family = "Consolas" if sys.platform.startswith("win") else "DejaVu Sans Mono"
 
 
-def _family_has_cjk(family: str) -> bool:
-    try:
-        metrics = QFontMetrics(QFont(family))
-        return all(metrics.inFontUcs4(ord(char)) for char in "中文你好大模型")
-    except Exception:  # noqa: BLE001 - font probing must never crash startup
-        return False
-
-
 def select_ui_family(available: set[str], has_glyph=None) -> str:
     """Pick an installed UI font, preferring one that can draw Chinese."""
     available = set(available)
-    check = has_glyph or (lambda _family: True)
     candidates = [name for name in UI_FONT_CANDIDATES if name in available]
+    if has_glyph is None:
+        # Name-based selection avoids constructing QFontMetrics for every
+        # installed family.  Qt 5 on Linux can crash in that path when
+        # fontconfig returns a fallback family with no charset.
+        if candidates:
+            return candidates[0]
+        for name in ("Noto Sans", "DejaVu Sans", "Liberation Sans", "Sans Serif"):
+            if name in available:
+                return name
+        if available:
+            return sorted(available)[0]
+        return "Sans Serif"
+    check = has_glyph
     for name in candidates:
         if check(name):
             return name
-    # Be generous on Linux: some distributions package Noto/WenQuanYi under a
-    # different family name.  Scan every installed family for CJK coverage.
+    # Explicit glyph checkers are only used by callers/tests that opt into
+    # probing; startup on Linux uses fontconfig's :lang= filter instead.
     for name in sorted(available):
         if check(name):
             return name
     if candidates:
         return candidates[0]
-    if QApplication.instance() is not None:
-        try:
-            return QFontDatabase.systemFont(QFontDatabase.GeneralFont).family()
-        except Exception:  # noqa: BLE001
-            pass
     return "Sans Serif"
 
 
@@ -82,11 +83,6 @@ def select_mono_family(available: set[str]) -> str:
     for name in MONO_FONT_CANDIDATES:
         if name in available:
             return name
-    if QApplication.instance() is not None:
-        try:
-            return QFontDatabase.systemFont(QFontDatabase.FixedFont).family()
-        except Exception:  # noqa: BLE001
-            pass
     return "Monospace"
 
 
@@ -94,17 +90,37 @@ def resolve_font_families(available: set[str] | None = None, has_glyph=None) -> 
     """Resolve UI and monospace families for the current desktop."""
     global _ui_family, _mono_family
     if available is None:
+        if is_linux():
+            # Never enumerate the Qt font database at startup on Linux: the
+            # PyQt5 5.15 / fontconfig combination can segfault there.  fc-list
+            # is an external process, so a bad font can only produce an empty
+            # result, not take the GUI down.
+            all_families = fontconfig_families()
+            if all_families:
+                zh_families = fontconfig_families("zh") or set()
+                check = (lambda family: family in zh_families) if zh_families else None
+                _ui_family = select_ui_family(all_families, check)
+                _mono_family = select_mono_family(all_families)
+                if not zh_families:
+                    log.warning(
+                        "No Chinese-capable font reported by fontconfig; install "
+                        "fonts with: sudo apt install fonts-noto-cjk"
+                    )
+                log.info("Fonts via fontconfig: UI=%s, mono=%s", _ui_family, _mono_family)
+                return _ui_family, _mono_family
+            _ui_family = "Noto Sans CJK SC"
+            _mono_family = "DejaVu Sans Mono"
+            log.warning(
+                "fc-list unavailable on Linux; using generic font fallbacks. "
+                "Install fontconfig / fonts-noto-cjk for best results."
+            )
+            return _ui_family, _mono_family
         try:
             available = set(QFontDatabase().families())
         except Exception:  # noqa: BLE001
             available = set()
-    _ui_family = select_ui_family(available, has_glyph or _family_has_cjk)
+    _ui_family = select_ui_family(available, has_glyph)
     _mono_family = select_mono_family(available)
-    if not any(_family_has_cjk(name) for name in available):
-        log.warning(
-            "No Chinese-capable font found; UI Chinese text may render as boxes. "
-            "On Ubuntu install fonts with: sudo apt install fonts-noto-cjk"
-        )
     return _ui_family, _mono_family
 
 
@@ -160,7 +176,9 @@ def mono_font(size: int = 10) -> QFont:
 
 
 def apply_theme(app: QApplication) -> None:
+    log.info("Resolving desktop fonts")
     resolve_font_families()
+    log.info("Applying theme (UI=%s, mono=%s)", _ui_family, _mono_family)
     app.setFont(ui_font(10))
     app.setStyle("Fusion")
     palette = QPalette()

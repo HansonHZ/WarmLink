@@ -1,6 +1,6 @@
 # WarmLink 使用说明
 
-适用桌面端 **v1.3.8**、固件 **v1.0.9**（协议 v1）。
+适用桌面端 **v1.3.9**、固件 **v1.0.9**（协议 v1）。
 
 ## 1. 快速开始
 
@@ -60,7 +60,7 @@ Linux 下接收文件默认在 XDG 下载目录（通常是 `~/Downloads`，中�
 ### 1.3.1 Ubuntu 字体与系统集成
 
 - 推荐安装中文字体：`sudo apt install fonts-noto-cjk`，也可以安装 `fonts-wqy-zenhei` 或 `fonts-wqy-microhei` 后重新登录桌面。
-- 应用启动时会依次探测 Microsoft YaHei、PingFang SC、Noto Sans CJK SC、Noto Sans SC、思源黑体、文泉驿、Droid Sans Fallback 等字体，并检查“中文你好大模型”这几个字是否真的有字形；都没有时继续扫描系统已安装字体，避免中文显示成方块。
+- 应用启动时在 Linux 通过 `fc-list` 读取已安装字体并优先选择 Noto Sans CJK SC / 文泉驿等中文字体，不再在启动阶段用 Qt 逐个探测字体，避免部分 Ubuntu 的 PyQt5/fontconfig 组合发生段错误。
 - 等宽字体使用 Ubuntu Mono / DejaVu Sans Mono / Liberation Mono / Noto Sans Mono 等；终端不依赖 Windows 字体。
 - “打开使用说明”“打开接收目录”在 Linux 依次尝试 `xdg-open`、`gio open`，需要安装 `xdg-utils`；SFTP/远程桌面或没有默认文件管理器时可能打不开，可直接复制设置页显示的路径。
 - 串口权限：`sudo usermod -aG dialout "$USER"`，注销并重新登录；插拔后确认出现 `/dev/ttyUSB0` 或 `/dev/ttyACM0`，必要时执行 `sudo chmod 666 /dev/ttyUSB0` 做临时验证。
@@ -142,7 +142,7 @@ python3 tools/doctor.py /dev/ttyUSB0 /dev/ttyUSB1
 
 ### 5.1 文件 0 B / 传输超时
 
-1. 确认两端都是 **v1.3.8**，不是旧 exe 或旧脚本启动的旧代码；
+1. 确认两端都是 **v1.3.9**，不是旧 exe 或旧脚本启动的旧代码；
 2. 确认接收目录存在且可写，两个实例的接收目录不同；
 3. 看两端日志：
    - Windows 默认：`%APPDATA%\WarmLink\logs\warmlink.log`
@@ -186,6 +186,12 @@ python3 tools/doctor.py /dev/ttyUSB0 /dev/ttyUSB1
 3. 看日志是否出现 `No Chinese-capable font found`；如果出现，说明系统已安装字体里没有可用的中文黑体，按上一步安装；
 4. 远程桌面最小化环境可能没有字体缓存，执行 `fc-cache -fv` 后重新登录；
 5. 终端乱码时确认系统 locale 为 UTF-8（`locale` 中 `LANG` 类似 `zh_CN.UTF-8` 或 `en_US.UTF-8`），并检查日志用 UTF-8 保存。
+
+### 5.6 Ubuntu 启动时“段错误 (核心已转储)”
+
+1. 确认运行的是 **v1.3.9 或更高版本**（标题栏或启动日志中的版本号）；v1.3.8 的 Linux 字体枚举会在部分系统触发这个崩溃，v1.3.9 已改为调用外部 `fc-list`。
+2. 安装字体与 fontconfig：`sudo apt install fontconfig fonts-noto-cjk`，然后执行 `fc-cache -fv`。
+3. 如果仍崩溃，启动时已经开启 `faulthandler`，请把终端输出和 `~/.config/WarmLink/logs/warmlink.log` 最后几行发给开发者；日志会显示停在“Resolving desktop fonts / Applying theme / Main window shown”中的哪一步。
 
 ## 6. 安卓
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import logging.handlers
+import faulthandler
 import sys
 import tempfile
 from pathlib import Path
@@ -65,6 +66,9 @@ def _app_icon() -> QIcon:
 
 
 def run() -> int:
+    # Write a Python stack trace to stderr if Qt or a native library crashes;
+    # this is invaluable for diagnosing desktop-specific startup faults.
+    faulthandler.enable()
     QApplication.setAttribute(Qt.AA_EnableHighDpiScaling, True)
     QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)
     app = QApplication(sys.argv)
@@ -78,7 +82,9 @@ def run() -> int:
     log = logging.getLogger("warmlink")
     log.info("WarmLink %s starting; config at %s", __version__, config.path)
 
+    log.info("Preparing theme and fonts")
     apply_theme(app)
+    log.info("Theme ready; building the main window")
     icon = _app_icon()
     if not icon.isNull():
         app.setWindowIcon(icon)
@@ -93,6 +99,7 @@ def run() -> int:
     if not icon.isNull():
         window.setWindowIcon(icon)
     window.show()
+    log.info("Main window shown")
 
     def _excepthook(exc_type, exc_value, exc_tb):
         log.exception("Unhandled exception", exc_info=(exc_type, exc_value, exc_tb))

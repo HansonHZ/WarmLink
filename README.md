@@ -12,8 +12,6 @@ WarmLink 让两台电脑各接一块 ESP32-S3 核心板，通过 **ESP-NOW** 直
 
 界面使用 **Python 3 + PyQt5**，无需浏览器；所有业务数据只经过两块核心板，不经过云服务。界面支持 **中文 / English** 一键切换，并内置“关于 WarmLink”，介绍软件、协议与作者。桌面端支持 **Windows 10/11** 和 **Ubuntu 20.04+**。
 
-> 当前公开版本 **v1.3.8**。发布说明见 [docs/RELEASE_NOTES_v1.3.8.md](docs/RELEASE_NOTES_v1.3.8.md)，公开包脱敏规则见 [docs/SANITIZATION.md](docs/SANITIZATION.md)。
-
 > **大文件 / 大模型请求必须使用固件 v1.0.9。** v1.0.7 把两路 RX 缓冲扩大到 4096 B；v1.0.8/1.0.9 为 24 片窗口继续扩到 16384 B，并把 ESP-NOW 队列扩到 192。刷完两端状态栏应显示 `fw: 1.0.9`。
 
 ![串口透传聊天](docs/screenshots/01-uart-chat.png)
@@ -173,7 +171,7 @@ python -m unittest discover -s tests -v
 
 ## 版本
 
-当前 **v1.3.8**。变更记录、协议版本与后续计划见 [docs/VERSION.md](docs/VERSION.md)。
+当前 **v1.3.9**。变更记录、协议版本与后续计划见 [docs/VERSION.md](docs/VERSION.md)。
 
 ## 作者
 

@@ -10,7 +10,7 @@ from typing import Any
 from .platform_support import config_home, is_linux, xdg_download_dir
 
 APP_NAME = "WarmLink"
-APP_VERSION = "1.3.8"
+APP_VERSION = "1.3.9"
 APP_CHANNEL = "stable"
 
 

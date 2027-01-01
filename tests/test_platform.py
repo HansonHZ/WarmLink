@@ -8,7 +8,7 @@ import sys
 import unittest
 import uuid
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
 
 from warmlink.core import platform_support
 from warmlink.core.config import Config, app_data_dir
+from warmlink.ui import theme
 from warmlink.ui.theme import select_mono_family, select_ui_family
 
 
@@ -34,6 +35,57 @@ class FontSelectionTests(unittest.TestCase):
     def test_linux_monospace_candidates(self) -> None:
         self.assertEqual(select_mono_family({"Ubuntu Mono", "DejaVu Sans Mono"}), "Ubuntu Mono")
         self.assertEqual(select_mono_family({"DejaVu Sans Mono"}), "DejaVu Sans Mono")
+
+    def test_linux_resolution_uses_fontconfig_not_qt_database(self) -> None:
+        def fake_fontconfig(lang=None):
+            if lang is None:
+                return {"Noto Sans CJK SC", "DejaVu Sans", "Ubuntu Mono"}
+            if lang == "zh":
+                return {"Noto Sans CJK SC"}
+            return set()
+
+        with (
+            patch.object(theme, "is_linux", return_value=True),
+            patch.object(theme, "fontconfig_families", side_effect=fake_fontconfig),
+            patch.object(theme, "QFontDatabase") as database,
+        ):
+            ui_family, mono_family = theme.resolve_font_families()
+        self.assertEqual(ui_family, "Noto Sans CJK SC")
+        self.assertEqual(mono_family, "Ubuntu Mono")
+        database.assert_not_called()
+
+
+class FontconfigTests(unittest.TestCase):
+    def test_fontconfig_output_is_parsed_and_language_filtered(self) -> None:
+        completed = MagicMock(
+            returncode=0,
+            stdout="Noto Sans CJK SC,Noto Sans CJK SC Light\nDejaVu Sans\n",
+        )
+        with (
+            patch.object(platform_support, "is_linux", return_value=True),
+            patch.object(
+                platform_support.shutil, "which", return_value="/usr/bin/fc-list"
+            ),
+            patch.object(
+                platform_support.subprocess, "run", return_value=completed
+            ) as run,
+        ):
+            families = platform_support.fontconfig_families("zh")
+        self.assertEqual(
+            families,
+            {"Noto Sans CJK SC", "Noto Sans CJK SC Light", "DejaVu Sans"},
+        )
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "/usr/bin/fc-list")
+        self.assertIn(":lang=zh", command)
+        self.assertIn("--format=%{family}\\n", command)
+
+    def test_missing_fc_list_returns_none(self) -> None:
+        with (
+            patch.object(platform_support, "is_linux", return_value=True),
+            patch.object(platform_support.shutil, "which", return_value=None),
+        ):
+            self.assertIsNone(platform_support.fontconfig_families())
 
 
 class PathTests(unittest.TestCase):
